@@ -1,9 +1,9 @@
 -- =====================================================================
 --  WebNest - COMPLETE DATABASE IN ONE FILE (卒業制作 demo)
---  Everything at once: tables, templates (3 free + 2 premium), plans,
---  admin, 12 Japan-themed stores, 60 products, 5 customers, 16 orders
---  with platform commission, subscription payments, and all store /
---  product texts in English, Japanese, Nepali, Sinhala and Bengali.
+--  Run it ONCE and the final database is ready: all 19 tables, templates
+--  (5 free + 2 premium), plans, admin, 12 Japan-themed stores, 116 products,
+--  store members (customers), 16 orders, coupons, reviews, carts, audit log,
+--  and all store / product texts in English, Japanese, Nepali, Sinhala and Bengali.
 --
 --  Revenue model: platform income = sales commission + monthly plan fees
 --    FREE ¥0 (10% commission, 10 products) / STANDARD ¥980 (5%, 100)
@@ -15,10 +15,7 @@
 --  Accounts:  Super Admin  cartn040@gmail.com / admin12345678  (login: /admin/login)
 --             -> 2-step login: a 6-digit code is emailed to cartn040@gmail.com
 --             owner1..12@example.com, customer1..5@example.com / sample1234
---  v9: shopping cart, more sample products (10 per store, 9 for FREE stores).
---  v8: customers are members of ONE store (店舗ごとの会員).
---  v7: coupons, reviews, wishlists, order status history, audit log,
---      2 more free templates (Cafe, Pop).
+--  Customers are members of ONE store (店舗ごとの会員): users.store_id.
 --  Everything is made up. Card payments keep only the card type + last 4 digits.
 -- =====================================================================
 
@@ -705,7 +702,7 @@ INSERT INTO notifications (user_id, type, message_key, args, link, is_read) SELE
 INSERT INTO announcements (title, body, audience, sent_count) VALUES ('Welcome to WebNest / WebNestへようこそ', 'Thank you for using our platform. New premium templates (Wa, Luxe) are now available. / 新しいプレミアムテンプレート（和モダン・ラグジュアリー）が使えるようになりました。', 'ALL', (SELECT COUNT(*) FROM users WHERE role <> 'SUPER_ADMIN'));
 INSERT INTO notifications (user_id, type, message_key, args, link) SELECT id, 'ANNOUNCE', 'notify.announce', CONCAT('Welcome to WebNest / WebNestへようこそ', CHAR(31), 'Thank you for using our platform. New premium templates (Wa, Luxe) are now available. / 新しいプレミアムテンプレート（和モダン・ラグジュアリー）が使えるようになりました。'), '/notifications' FROM users WHERE role <> 'SUPER_ADMIN';
 
--- ---------------------------------------------------------------- more sample products (v9)
+-- ---------------------------------------------------------------- more sample products
 -- 5 more products per store (4 for FREE stores, whose limit is 10). Added only if missing.
 -- kyoto-matcha
 INSERT INTO products (store_id, name, description, price, stock) SELECT s.id, 'Matcha Latte Powder 200g', 'Just add milk for a matcha latte.', 1400, 45 FROM stores s WHERE s.slug = 'kyoto-matcha' AND NOT EXISTS (SELECT 1 FROM products p WHERE p.store_id = s.id AND p.name = 'Matcha Latte Powder 200g');
@@ -888,7 +885,7 @@ INSERT INTO products (store_id, name, description, price, stock) SELECT s.id, 'D
 SET @pid = IF(ROW_COUNT() > 0, LAST_INSERT_ID(), NULL);
 INSERT INTO product_translations (product_id, lang, name, description) SELECT @pid, t.l, t.n, t.d FROM (SELECT 'ja' AS l, '伊達政宗のぐい呑み' AS n, '武将デザインのガラスのおちょこ。' AS d UNION ALL SELECT 'ne', 'दाते मासामुने साके कप', 'समुराई डिजाइनको गिलास कप।' UNION ALL SELECT 'si', 'ඩාටේ මසමුනේ සාකේ කෝප්පය', 'සමුරායි මෝස්තරය සහිත වීදුරු කෝප්පය.' UNION ALL SELECT 'bn', 'দাতে মাসামুনে সাকে কাপ', 'সামুরাই নকশার কাচের কাপ।') t WHERE @pid IS NOT NULL;
 
--- ---------------------------------------------------------------- customers -> members of one store
+-- ---------------------------------------------------------------- sample customers -> members of their stores
 -- 店舗ごとの会員 (members per store): every customer belongs to ONE store.
 -- a) a customer becomes a member of the store of their FIRST order
 --    (customers without orders: the first store)
@@ -929,7 +926,7 @@ WHERE p.store_id <> old.store_id;
 DELETE w FROM wishlists w JOIN products p ON p.id = w.product_id JOIN users u ON u.id = w.customer_id
 WHERE p.store_id <> u.store_id;
 
--- ---------------------------------------------------------------- v7 sample data
+-- ---------------------------------------------------------------- order history, coupons, reviews, wishlists
 -- price before discount = total (these sample orders used no coupon)
 UPDATE orders SET subtotal = total;
 
